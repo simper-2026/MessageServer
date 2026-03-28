@@ -18,6 +18,7 @@ docker compose up --build
 
 The container exposes the API on `http://localhost:8080`.
 Message data is persisted in a Docker volume mounted at `/app/App_Data`.
+Approved public keys can be copied into `MessageServer/KeyStore`, which is bind-mounted into the container at `/app/KeyStore`.
 
 ## Endpoints
 
@@ -35,7 +36,7 @@ Every request must include these headers:
 - `X-Timestamp`
 - `X-Signature`
 
-The server looks up `X-Key-Id` in `RequestSigning:Keys` and verifies `X-Signature` with the configured public key. Supported key algorithms are `RSA` and `ECDSA`.
+The server looks up `X-Key-Id` in `RequestSigning:Keys` and in the mounted key directory, then verifies `X-Signature` with the matching public key. Supported key algorithms are `RSA` and `ECDSA`.
 
 The canonical string to sign is:
 
@@ -68,6 +69,35 @@ Example configuration:
   ]
 }
 ```
+
+## Public key directory
+
+You can approve keys without editing `appsettings.json` by copying PEM public keys into `MessageServer/KeyStore`.
+
+File name format:
+
+- `<keyId>.rsa.pem`
+- `<keyId>.ecdsa.pem`
+
+Examples:
+
+- `team-a.rsa.pem`
+- `student-17.ecdsa.pem`
+
+The file contents must be a standard PEM public key:
+
+```pem
+-----BEGIN PUBLIC KEY-----
+...
+-----END PUBLIC KEY-----
+```
+
+On startup, the server defaults to:
+
+- `/app/KeyStore` for public key files
+- `App_Data/approved-keys.json` for the generated snapshot of all approved keys
+
+Keys found in the directory override configured keys with the same `KeyId`.
 
 If no approved keys are configured, the server rejects every request with `401 Unauthorized`.
 

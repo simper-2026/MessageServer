@@ -5,9 +5,18 @@ var builder = WebApplication.CreateBuilder(args);
 
 var dataDirectory = Path.Combine(builder.Environment.ContentRootPath, "App_Data");
 var dataFilePath = Path.Combine(dataDirectory, "messages.json");
+var keyStoreDirectory = Path.Combine(builder.Environment.ContentRootPath, "KeyStore");
+var approvedKeysSnapshotPath = Path.Combine(dataDirectory, "approved-keys.json");
 Directory.CreateDirectory(dataDirectory);
+Directory.CreateDirectory(keyStoreDirectory);
 
-builder.Services.Configure<RequestSigningOptions>(builder.Configuration.GetSection(RequestSigningOptions.SectionName));
+builder.Services.Configure<RequestSigningOptions>(options =>
+{
+    builder.Configuration.GetSection(RequestSigningOptions.SectionName).Bind(options);
+    options.PublicKeyDirectoryPath = string.IsNullOrWhiteSpace(options.PublicKeyDirectoryPath) ? keyStoreDirectory : options.PublicKeyDirectoryPath;
+    options.ApprovedKeysSnapshotPath = string.IsNullOrWhiteSpace(options.ApprovedKeysSnapshotPath) ? approvedKeysSnapshotPath : options.ApprovedKeysSnapshotPath;
+});
+builder.Services.AddSingleton<FileSystemApprovedKeyStore>();
 builder.Services.AddSingleton<RequestSignatureVerifier>();
 builder.Services.AddSingleton(new MessageRepository(dataFilePath));
 

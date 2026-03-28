@@ -10,24 +10,25 @@ internal sealed class RequestSignatureVerifier
     private const string SignatureHeaderName = "X-Signature";
     private const string TimestampHeaderName = "X-Timestamp";
 
-    private readonly IReadOnlyDictionary<string, IPublicKeySignatureVerifier> _verifiers;
+    private readonly FileSystemApprovedKeyStore _approvedKeyStore;
     private readonly TimeSpan _allowedClockSkew;
 
-    public RequestSignatureVerifier(IOptions<RequestSigningOptions> options)
+    public RequestSignatureVerifier(IOptions<RequestSigningOptions> options, FileSystemApprovedKeyStore approvedKeyStore)
     {
         var settings = options.Value;
         _allowedClockSkew = TimeSpan.FromSeconds(settings.AllowedClockSkewSeconds <= 0 ? 300 : settings.AllowedClockSkewSeconds);
-        _verifiers = settings.Keys
-            .Where(key => !string.IsNullOrWhiteSpace(key.KeyId) && !string.IsNullOrWhiteSpace(key.Algorithm) && !string.IsNullOrWhiteSpace(key.PublicKeyPem))
-            .ToDictionary(
-                key => key.KeyId.Trim(),
-                CreateVerifier,
-                StringComparer.Ordinal);
+        _approvedKeyStore = approvedKeyStore;
     }
 
     public async Task<RequestSignatureVerificationResult> VerifyAsync(HttpRequest request, CancellationToken cancellationToken)
     {
-        if (_verifiers.Count == 0)
+        var verifiers = _approvedKeyStore.LoadApprovedKeys()
+            .ToDictionary(
+                key => key.KeyId.Trim(),
+                CreateVerifier,
+                StringComparer.Ordinal);
+
+        if (verifiers.Count == 0)
         {
             return RequestSignatureVerificationResult.Fail("no approved public keys are configured");
         }
@@ -37,7 +38,7 @@ internal sealed class RequestSignatureVerifier
             return RequestSignatureVerificationResult.Fail($"{KeyIdHeaderName} header is required");
         }
 
-        if (!_verifiers.TryGetValue(keyId, out var verifier))
+        if (!verifiers.TryGetValue(keyId, out var verifier))
         {
             return RequestSignatureVerificationResult.Fail("signing key is not approved");
         }

@@ -6,6 +6,10 @@ internal sealed class RequestSigningOptions
 
     public int AllowedClockSkewSeconds { get; init; } = 300;
 
+    public string? PublicKeyDirectoryPath { get; set; }
+
+    public string? ApprovedKeysSnapshotPath { get; set; }
+
     public List<ApprovedKeyOptions> Keys { get; init; } = [];
 }
 
