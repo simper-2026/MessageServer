@@ -1,5 +1,6 @@
 using MessageServer.UI.Model;
 using MessageServer.UI.Security;
+using System.Diagnostics;
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -21,6 +22,34 @@ builder.Services.AddSingleton<RequestSignatureVerifier>();
 builder.Services.AddSingleton(new MessageRepository(dataFilePath));
 
 var app = builder.Build();
+var logger = app.Logger;
+
+app.Use(async (context, next) =>
+{
+    var stopwatch = Stopwatch.StartNew();
+
+    try
+    {
+        await next();
+    }
+    finally
+    {
+        stopwatch.Stop();
+
+        var signedRequest = context.Items.TryGetValue(SignedRequestContext.ItemName, out var value)
+            ? value as SignedRequestContext
+            : null;
+
+        logger.LogInformation(
+            "HTTP {Method} {Path}{Query} -> {StatusCode} in {ElapsedMs} ms (keyId: {KeyId})",
+            context.Request.Method,
+            context.Request.Path.Value,
+            context.Request.QueryString.Value,
+            context.Response.StatusCode,
+            stopwatch.ElapsedMilliseconds,
+            signedRequest?.KeyId ?? "anonymous");
+    }
+});
 
 app.Use(async (context, next) =>
 {

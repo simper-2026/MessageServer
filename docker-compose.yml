@@ -6,8 +6,6 @@ services:
     ports:
       - "8080:8080"
     volumes:
-      - messageserver-data:/app/App_Data
+      - ./Data:/app/App_Data
       - ./KeyStore:/app/KeyStore
 
-volumes:
-  messageserver-data:
